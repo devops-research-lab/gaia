@@ -1,192 +1,167 @@
 name: Test
 on:
-  workflow_call:
-  pull_request:
-  push:
-    branches:
-      - main
-
+  push: null
+  workflow_call: null
 permissions:
   contents: read
   pull-requests: read
-
 concurrency:
   group: ci-${{ github.ref }}-tests
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
 jobs:
   tests:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-          check-latest: true
-          cache: true
-          cache-dependency-path: go.sum
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: git_diff
-        with:
-          filters: |
-            go:
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
-              - '**/go.mod'
-              - '**/go.sum'
-              - '**/Makefile'
-              - 'Makefile'
-      - name: test & coverage report creation
-        if: steps.git_diff.outputs.go == 'true'
-        run: |
-          go test -v -coverprofile=profile.out -covermode=atomic -coverpkg=./... $(go list ./... | grep -v -e '/tests/e2e' | grep -v -e '/tests/interchain')
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: steps.git_diff.outputs.go == 'true'
-        with:
-          name: "${{ github.sha }}-coverage"
-          path: ./profile.out
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+      with:
+        go-version-file: go.mod
+        check-latest: true
+        cache: true
+        cache-dependency-path: go.sum
+    - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+      id: git_diff
+      with:
+        filters: "go:\n  - '**/*.go'\n  - 'go.mod'\n  - 'go.sum'\n  - '**/go.mod'\n  - '**/go.sum'\n \
+          \ - '**/Makefile'\n  - 'Makefile'\n"
+    - name: test & coverage report creation
+      if: steps.git_diff.outputs.go == 'true'
+      run: 'go test -v -coverprofile=profile.out -covermode=atomic -coverpkg=./... $(go list ./... | grep
+        -v -e ''/tests/e2e'' | grep -v -e ''/tests/interchain'')
 
+        '
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: steps.git_diff.outputs.go == 'true'
+      with:
+        name: ${{ github.sha }}-coverage
+        path: ./profile.out
   test-e2e:
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: go.sum
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: git_diff
-        with:
-          filters: |
-            go:
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
-              - '**/go.mod'
-              - '**/go.sum'
-              - '**/Makefile'
-              - 'Makefile'
-      - name: Build Gaia Docker Image
-        if: steps.git_diff.outputs.go == 'true'
-        run: make docker-build-debug
-      - name: Test E2E
-        if: steps.git_diff.outputs.go == 'true'
-        run: make test-e2e
-
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+      with:
+        go-version-file: go.mod
+        cache: true
+        cache-dependency-path: go.sum
+    - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+      id: git_diff
+      with:
+        filters: "go:\n  - '**/*.go'\n  - 'go.mod'\n  - 'go.sum'\n  - '**/go.mod'\n  - '**/go.sum'\n \
+          \ - '**/Makefile'\n  - 'Makefile'\n"
+    - name: Build Gaia Docker Image
+      if: steps.git_diff.outputs.go == 'true'
+      run: make docker-build-debug
+    - name: Test E2E
+      if: steps.git_diff.outputs.go == 'true'
+      run: make test-e2e
   repo-analysis:
     runs-on: ubuntu-22.04
-    needs: [tests]
+    needs:
+    - tests
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: git_diff
-        with:
-          filters: |
-            go:
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
-              - '**/go.mod'
-              - '**/go.sum'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: steps.git_diff.outputs.go == 'true'
-        with:
-          name: "${{ github.sha }}-coverage"
-
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+      id: git_diff
+      with:
+        filters: "go:\n  - '**/*.go'\n  - 'go.mod'\n  - 'go.sum'\n  - '**/go.mod'\n  - '**/go.sum'\n"
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      if: steps.git_diff.outputs.go == 'true'
+      with:
+        name: ${{ github.sha }}-coverage
   liveness-test:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: go.sum
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: git_diff
-        with:
-          filters: |
-            go:
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
-              - '**/go.mod'
-              - '**/go.sum'
-              - '**/Makefile'
-              - 'Makefile'
-      - name: Install Gaia
-        run: |
-          make build
-        if: steps.git_diff.outputs.go == 'true'
-      - name: Start Local Network
-        run: |
-          make start-localnet-ci > liveness.out 2>&1 &
-        if: steps.git_diff.outputs.go == 'true'
-      - name: Test Local Network Liveness
-        run: |
-          ./contrib/scripts/test_localnet_liveness.sh 100 5 50 localhost
-        if: steps.git_diff.outputs.go == 'true'
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+      with:
+        go-version-file: go.mod
+        cache: true
+        cache-dependency-path: go.sum
+    - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+      id: git_diff
+      with:
+        filters: "go:\n  - '**/*.go'\n  - 'go.mod'\n  - 'go.sum'\n  - '**/go.mod'\n  - '**/go.sum'\n \
+          \ - '**/Makefile'\n  - 'Makefile'\n"
+    - name: Install Gaia
+      run: 'make build
 
+        '
+      if: steps.git_diff.outputs.go == 'true'
+    - name: Start Local Network
+      run: 'make start-localnet-ci > liveness.out 2>&1 &
+
+        '
+      if: steps.git_diff.outputs.go == 'true'
+    - name: Test Local Network Liveness
+      run: './contrib/scripts/test_localnet_liveness.sh 100 5 50 localhost
+
+        '
+      if: steps.git_diff.outputs.go == 'true'
   upgrade-test:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: git_diff
-        with:
-          filters: |
-            go:
-              - '**/*.go'
-              - 'go.mod'
-              - 'go.sum'
-              - '**/go.mod'
-              - '**/go.sum'
-              - '**/Makefile'
-              - 'Makefile'
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: go.sum
-      # the old gaiad binary version is hardcoded, need to be updated each major release.
-      - name: Install Old Gaiad
-        run: |
-          curl -LO https://github.com/cosmos/gaia/releases/download/v29.0.1/gaiad-v29.0.1-linux-amd64
-          chmod a+x gaiad-v29.0.1-linux-amd64
-          mkdir build
-          mv ./gaiad-v29.0.1-linux-amd64 ./build/gaiadold
-        if: steps.git_diff.outputs.go == 'true'
-      - name: Install New Gaiad
-        run: |
-          curl -LO https://github.com/CosmWasm/wasmvm/releases/download/v2.3.7/libwasmvm.x86_64.so
-          uname -m
-          sudo cp "./libwasmvm.x86_64.so" /usr/lib/
-          make build
-          cp ./build/gaiad ./build/gaiadnew
-        if: steps.git_diff.outputs.go == 'true'
-      - name: Install Cosmovisor
-        run: |
-          go install github.com/cosmos/cosmos-sdk/cosmovisor/cmd/cosmovisor@latest
-        if: steps.git_diff.outputs.go == 'true'
-      - name: Start Old Gaiad Binary
-        run: |
-          go env GOPATH
-          ./contrib/scripts/upgrade_test_scripts/run_gaia.sh
-        if: steps.git_diff.outputs.go == 'true'
-      - name: Submit Upgrade Commands
-        run: |
-          ./contrib/scripts/upgrade_test_scripts/run_upgrade_commands.sh 15
-        if: steps.git_diff.outputs.go == 'true'
-      - name: Check for successful upgrade
-        run: |
-          ./contrib/scripts/upgrade_test_scripts/test_upgrade.sh 20 5 16 localhost
-        if: steps.git_diff.outputs.go == 'true'
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        fetch-depth: 0
+    - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+      id: git_diff
+      with:
+        filters: "go:\n  - '**/*.go'\n  - 'go.mod'\n  - 'go.sum'\n  - '**/go.mod'\n  - '**/go.sum'\n \
+          \ - '**/Makefile'\n  - 'Makefile'\n"
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+      with:
+        go-version-file: go.mod
+        cache: true
+        cache-dependency-path: go.sum
+    - name: Install Old Gaiad
+      run: 'curl -LO https://github.com/cosmos/gaia/releases/download/v29.0.1/gaiad-v29.0.1-linux-amd64
+
+        chmod a+x gaiad-v29.0.1-linux-amd64
+
+        mkdir build
+
+        mv ./gaiad-v29.0.1-linux-amd64 ./build/gaiadold
+
+        '
+      if: steps.git_diff.outputs.go == 'true'
+    - name: Install New Gaiad
+      run: 'curl -LO https://github.com/CosmWasm/wasmvm/releases/download/v2.3.7/libwasmvm.x86_64.so
+
+        uname -m
+
+        sudo cp "./libwasmvm.x86_64.so" /usr/lib/
+
+        make build
+
+        cp ./build/gaiad ./build/gaiadnew
+
+        '
+      if: steps.git_diff.outputs.go == 'true'
+    - name: Install Cosmovisor
+      run: 'go install github.com/cosmos/cosmos-sdk/cosmovisor/cmd/cosmovisor@latest
+
+        '
+      if: steps.git_diff.outputs.go == 'true'
+    - name: Start Old Gaiad Binary
+      run: 'go env GOPATH
+
+        ./contrib/scripts/upgrade_test_scripts/run_gaia.sh
+
+        '
+      if: steps.git_diff.outputs.go == 'true'
+    - name: Submit Upgrade Commands
+      run: './contrib/scripts/upgrade_test_scripts/run_upgrade_commands.sh 15
+
+        '
+      if: steps.git_diff.outputs.go == 'true'
+    - name: Check for successful upgrade
+      run: './contrib/scripts/upgrade_test_scripts/test_upgrade.sh 20 5 16 localhost
+
+        '
+      if: steps.git_diff.outputs.go == 'true'
